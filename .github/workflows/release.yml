@@ -1,0 +1,61 @@
+name: Build and Release APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install SDK components
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build release APK
+        run: |
+          chmod +x ./scripts/bump-version.sh || true
+          ./gradlew assembleRelease --no-daemon --console=plain
+
+      - name: Read version
+        id: version
+        run: echo "version=$(cat VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Publish APK (replace old releases)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          APK_SRC=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          APK_NAME="phone-by-me-${VERSION}.apk"
+          cp "$APK_SRC" "$APK_NAME"
+          TAG="v${VERSION}"
+
+          # Delete all existing releases (and their tags) so only the new one remains
+          gh release list --limit 200 --json tagName -q '.[].tagName' | while read -r t; do
+            if [ -n "$t" ]; then
+              gh release delete "$t" --yes --cleanup-tag || true
+            fi
+          done
+
+          gh release create "$TAG" "$APK_NAME" \
+            --title "Phone by me ${VERSION}" \
+            --notes "Phone by me Android app (Kotlin + Jetpack Compose).\n\n- Version: ${VERSION}\n- APK: ${APK_NAME}" \
+            --latest
