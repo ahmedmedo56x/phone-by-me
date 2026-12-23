@@ -25,9 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.ClearAll
 import com.phoneby.me.ui.theme.PhoneColors
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,7 +56,7 @@ private fun ContactsHeader() {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = "Contacts", style = PhoneTypography.sectionTitleMedium)
+        Text(text = "Contacts", style = PhoneTypography.sectionTitleMedium())
         Box(modifier = Modifier.weight(1f))
         AddContactButton()
     }

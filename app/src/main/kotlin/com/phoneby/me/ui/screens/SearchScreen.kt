@@ -130,7 +130,7 @@ private fun SectionLabel(text: String) {
         style = MaterialTheme.typography.labelLarge,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 8.dp, bottom = 4.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)
     )
 }
 

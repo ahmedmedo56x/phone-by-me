@@ -116,17 +116,18 @@ fun rowsFor(category: String): List<RowData> {
 @Composable
 fun SettingsScreen() {
     var selected by remember { mutableStateOf<String?>(null) }
-    if (selected == null) {
+    val current = selected
+    if (current == null) {
         SettingsMain { selected = it }
     } else {
-        SettingsDetailScreen(selected) { selected = null }
+        SettingsDetailScreen(current) { selected = null }
     }
 }
 
 @Composable
 private fun SettingsMain(onSelect: (String) -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
-        Text(text = "Settings", style = PhoneTypography.mainTitle(), modifier = Modifier.padding(horizontal = 16.dp, top = 8.dp, bottom = 8.dp))
+        Text(text = "Settings", style = PhoneTypography.mainTitle(), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp))
         val categories = listOf(
             "General", "Appearance", "Calls", "Incoming Calls", "Contacts",
             "Notifications", "Privacy & Permissions", "Blocked Contacts", "About"
@@ -223,7 +224,7 @@ private fun SettingsDetailScreen(category: String, onBack: () -> Unit) {
             }
             Text(
                 text = category,
-                style = PhoneTypography.sectionTitleMedium,
+                style = PhoneTypography.sectionTitleMedium(),
                 modifier = Modifier.padding(start = 8.dp)
             )
         }

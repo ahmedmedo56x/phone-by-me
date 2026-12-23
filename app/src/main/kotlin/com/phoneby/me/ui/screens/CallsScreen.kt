@@ -16,7 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Filter
-import androidx.compose.material.icons.filled.Pencil
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,7 +62,7 @@ private fun CallsHeader() {
     ) {
         EditButton()
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Text(text = "Calls", style = PhoneTypography.sectionTitleMedium)
+            Text(text = "Calls", style = PhoneTypography.sectionTitleMedium())
         }
         FilterButton(onClick = { })
     }
@@ -76,7 +76,7 @@ private fun EditButton() {
             .clip(PhoneShapes.standardButton()),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Filled.Pencil, contentDescription = "Edit", tint = MaterialTheme.colorScheme.primary)
+        Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -96,7 +96,7 @@ private fun FilterButton(onClick: () -> Unit) {
 private fun FavoritesSection() {
     Text(
         text = "Favorites",
-        style = PhoneTypography.sectionTitle,
+        style = PhoneTypography.sectionTitle(),
         modifier = Modifier.padding(start = 16.dp, top = 8.dp)
     )
     val favorites = sampleContacts.filter { it.favorite }
@@ -144,7 +144,7 @@ private fun FavoriteItem(contact: Contact) {
 private fun RecentCallsSection(filter: String) {
     Text(
         text = "Recent Calls",
-        style = PhoneTypography.sectionTitle,
+        style = PhoneTypography.sectionTitle(),
         modifier = Modifier.padding(start = 16.dp, top = 8.dp)
     )
     val calls = sampleCalls.filter { call ->
