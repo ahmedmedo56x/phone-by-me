@@ -6,6 +6,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import com.phoneby.me.ui.settings.SettingsStore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -82,13 +83,19 @@ object PhoneShapes {
 
 @Composable
 fun PhoneTheme(
-    darkTheme: Boolean,
+    darkTheme: Boolean = SettingsStore.isDark,
     content: @Composable () -> Unit
 ) {
     val c = if (darkTheme) PhoneColors.Dark else PhoneColors.Light
+    val accent = when (SettingsStore.accent) {
+        "Green" -> c.callGreen
+        "Red" -> c.destructiveRed
+        "Purple" -> Color(0xFFAF52DE)
+        else -> c.primaryBlue
+    }
     val scheme = if (darkTheme) {
         darkColorScheme(
-            primary = c.primaryBlue,
+            primary = accent,
             secondary = c.primaryBlue,
             background = c.mainBackground,
             surface = c.mainBackground,
@@ -104,7 +111,7 @@ fun PhoneTheme(
         )
     } else {
         lightColorScheme(
-            primary = c.primaryBlue,
+            primary = accent,
             secondary = c.primaryBlue,
             background = c.mainBackground,
             surface = c.mainBackground,

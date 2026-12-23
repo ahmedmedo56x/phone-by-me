@@ -2,19 +2,25 @@ package com.phoneby.me.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,129 +28,158 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.filled.ClearAll
-import com.phoneby.me.ui.theme.PhoneColors
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import com.phoneby.me.ui.components.Avatar
+import com.phoneby.me.ui.components.CenterColumn
+import com.phoneby.me.ui.components.CircleIconButton
+import com.phoneby.me.ui.components.SearchBar
+import com.phoneby.me.ui.components.SectionDivider
+import com.phoneby.me.ui.i18n.currentStrings
 import com.phoneby.me.ui.model.Contact
-import com.phoneby.me.ui.model.sampleContacts
-import com.phoneby.me.ui.theme.PhoneShapes
-import com.phoneby.me.ui.theme.PhoneTypography
+import com.phoneby.me.ui.model.rememberPhoneData
+import com.phoneby.me.ui.navigation.Routes
+import com.phoneby.me.ui.settings.SettingsStore
+import kotlinx.coroutines.launch
 
 @Composable
-fun ContactsScreen() {
+fun ContactsScreen(navController: NavController) {
+    val s = currentStrings()
+    val data = rememberPhoneData()
     var query by remember { mutableStateOf("") }
-    Column(modifier = Modifier.fillMaxSize()) {
-        ContactsHeader()
-        SearchField(query = query, onQueryChange = { query = it })
-        ContactsList(query = query)
-    }
-}
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
-@Composable
-private fun ContactsHeader() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = "Contacts", style = PhoneTypography.sectionTitleMedium())
-        Box(modifier = Modifier.weight(1f))
-        AddContactButton()
-    }
-}
+    val contacts = data.contacts.filter { SettingsStore.isOn("syncContacts") || query.isNotEmpty() }
+        .filter { PhoneRepositoryCompat.matches(it, query) }
+        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
-@Composable
-private fun AddContactButton() {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(Icons.Filled.Add, contentDescription = "Add Contact", tint = MaterialTheme.colorScheme.primary)
-    }
-}
+    val groups = contacts.groupBy { c ->
+        val ch = c.name.trim().take(1).uppercase()
+        if (ch.isNotEmpty() && ch[0] in 'A'..'Z') ch else "#"
+    }.toSortedMap(compareBy<String> { it == "#" }.thenBy { it })
 
-@Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    androidx.compose.material3.OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        placeholder = { Text("Search Contacts") },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                Icon(
-                    Icons.Filled.ClearAll,
-                    contentDescription = "Clear search",
-                    modifier = Modifier.clickable { onQueryChange("") }
+    CenterColumn {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(s.contacts, fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircleIconButton(Icons.Filled.Settings, s.settings, 44.dp) { navController.navigate(Routes.SETTINGS) }
+                        CircleIconButton(Icons.Filled.Add, s.newContact, 48.dp) { navController.navigate(Routes.CONTACT_NEW) }
+                    }
+                }
+                SearchBar(
+                    query = query,
+                    placeholder = s.searchContacts,
+                    onQueryChange = { query = it },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
+                if (contacts.isEmpty()) {
+                    Text(
+                        if (query.isBlank()) s.permissionNeeded else s.noResults,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(end = 22.dp, bottom = 8.dp)
+                    ) {
+                        groups.forEach { (letter, items) ->
+                            stickyHeader {
+                                Text(
+                                    letter,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(items, key = { it.id }) { contact ->
+                                ContactRow(contact, s) { navController.navigate("${Routes.CONTACT_DETAIL}/${contact.id}") }
+                                SectionDivider(startPadding = 74.dp)
+                            }
+                        }
+                    }
+                }
             }
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp)
-    )
-}
-
-@Composable
-private fun ContactsList(query: String) {
-    val contacts = sampleContacts
-        .filter { it.name.contains(query, ignoreCase = true) || it.phoneNumbers.any { n -> n.contains(query, ignoreCase = true) } }
-        .sortedBy { it.name.lowercase() }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        contacts.forEachIndexed { index, contact ->
-            ContactRow(contact)
-            if (index < contacts.lastIndex) {
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(PhoneColors.Light.separators))
+            if (groups.size > 1) {
+                val index = (('A'..'Z') + '#').map { it.toString() }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 3.dp, top = 8.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    index.forEach { letter ->
+                        val available = groups.containsKey(letter)
+                        Text(
+                            letter,
+                            fontSize = 9.sp,
+                            fontWeight = if (available) FontWeight.Bold else FontWeight.Normal,
+                            color = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                            modifier = Modifier
+                                .clickable(enabled = available) {
+                                    val key = groups.keys.indexOf(letter)
+                                    if (key >= 0) {
+                                        val offset = groups.values.take(key).sumOf { it.size + 1 }
+                                        scope.launch { listState.animateScrollToItem(offset) }
+                                    }
+                                }
+                                .padding(start = 3.dp, end = 3.dp, top = 1.dp, bottom = 1.dp)
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ContactRow(contact: Contact) {
+private fun ContactRow(contact: Contact, s: com.phoneby.me.ui.i18n.Strings, onClick: () -> Unit) {
+    val size = when (SettingsStore.contactPhotoSize) {
+        "Small" -> 42.dp
+        "Large" -> 54.dp
+        else -> 48.dp
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
+        Avatar(contact.name, contact.photoUri, size, size / 2)
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
             Text(
-                text = contact.name.take(1),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = contact.name,
+                contact.name,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (contact.emails.isNotEmpty()) {
+            val secondary = contact.primaryNumber.ifBlank { contact.company.ifBlank { contact.emails.firstOrNull().orEmpty() } }
+            if (secondary.isNotBlank()) {
                 Text(
-                    text = contact.emails.first(),
+                    secondary,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -152,5 +187,18 @@ private fun ContactRow(contact: Contact) {
                 )
             }
         }
+        if (contact.favorite) {
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = s.favorites,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
+}
+
+private object PhoneRepositoryCompat {
+    fun matches(contact: Contact, query: String): Boolean =
+        com.phoneby.me.data.PhoneRepository.matchesQuery(contact, query)
 }
